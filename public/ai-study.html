@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>써클 — AI 스터디 매칭 플랫폼</title>
+  <meta name="description" content="같은 목표를 가진 AI 학습자들과 함께 8주 만에 실무 수준에 도달하세요.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.min.css">
+  <script src="https://code.iconify.design/iconify-icon/2.3.0/iconify-icon.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+          colors: {
+            ink: { 950:'#0D0F14', 900:'#141720', 800:'#1C2030', 700:'#252A40', 500:'#4A5075', 300:'#7B82A0', 200:'#A0A8C0' },
+            ghost: { 100:'#EEF0F7', 50:'#F4F5FA' },
+            gold: { 500:'#D4A53A', 400:'#E8B84D', 300:'#F0CE7A', 100:'rgba(232,184,77,0.1)' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Pretendard', system-ui, sans-serif; background: #0D0F14; color: #EEF0F7; }
+    .keep { word-break: keep-all; }
+
+    /* Noise */
+    body::before { content:''; position:fixed; inset:0; z-index:60; pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity:0.04; }
+
+    .spring { transition: all 0.5s cubic-bezier(0.16,1,0.3,1); }
+
+    /* Nav */
+    .nav-glass { background:rgba(13,15,20,0.88); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid rgba(255,255,255,0.08); }
+
+    /* Animations */
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(1.5rem); filter:blur(4px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
+    @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
+    @keyframes pulse-dot { 0%,100% { opacity:0.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.2); } }
+
+    .reveal { opacity:0; }
+    .reveal.visible { animation: fadeInUp 0.65s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .float-a { animation: float 5s ease-in-out infinite; }
+    .float-b { animation: float 5s ease-in-out infinite 1.5s; }
+    .float-c { animation: float 5s ease-in-out infinite 3s; }
+
+    /* Mesh background */
+    .mesh { position:relative; overflow:hidden; }
+    .mesh::after { content:''; position:absolute; inset:0; pointer-events:none;
+      background: radial-gradient(ellipse 55% 45% at 15% 30%, rgba(232,184,77,0.07) 0%, transparent 65%),
+                  radial-gradient(ellipse 40% 40% at 85% 75%, rgba(80,100,200,0.05) 0%, transparent 60%); }
+
+    /* Buttons */
+    .btn-gold { display:inline-flex; align-items:center; gap:0.625rem; background:#E8B84D; color:#0D0F14; border-radius:9999px; padding:0.875rem 2rem; font-weight:700; font-size:0.9375rem; border:none; cursor:pointer; transition:all 0.5s cubic-bezier(0.16,1,0.3,1); text-decoration:none; }
+    .btn-gold:hover { transform:scale(1.02); background:#F0CE7A; }
+    .btn-gold:active { transform:scale(0.98); }
+    .btn-ghost { display:inline-flex; align-items:center; gap:0.5rem; border:1px solid rgba(255,255,255,0.12); color:#A0A8C0; border-radius:9999px; padding:0.875rem 1.75rem; font-weight:500; font-size:0.9375rem; background:transparent; cursor:pointer; transition:all 0.5s cubic-bezier(0.16,1,0.3,1); text-decoration:none; }
+    .btn-ghost:hover { border-color:rgba(255,255,255,0.25); color:#EEF0F7; background:rgba(255,255,255,0.04); }
+    .btn-icon { width:1.75rem; height:1.75rem; border-radius:9999px; background:rgba(0,0,0,0.15); display:flex; align-items:center; justify-content:center; transition:transform 0.4s cubic-bezier(0.16,1,0.3,1); flex-shrink:0; }
+    .btn-gold:hover .btn-icon { transform:translateX(3px); }
+
+    /* Tag */
+    .tag { display:inline-flex; align-items:center; gap:0.375rem; border-radius:9999px; padding:0.25rem 0.75rem; font-size:0.6875rem; text-transform:uppercase; letter-spacing:0.1em; font-weight:600; background:rgba(232,184,77,0.12); color:#E8B84D; }
+
+    /* Bento card */
+    .bcard { border-radius:1.5rem; border:1px solid rgba(255,255,255,0.07); background:#141720; overflow:hidden; transition:all 0.5s cubic-bezier(0.16,1,0.3,1); }
+    .bcard:hover { border-color:rgba(232,184,77,0.2); transform:translateY(-2px); }
+
+    /* Study card */
+    .scard { border-radius:1.25rem; border:1px solid rgba(255,255,255,0.07); background:#141720; padding:1.25rem; flex-shrink:0; width:290px; transition:all 0.4s cubic-bezier(0.16,1,0.3,1); }
+    .scard:hover { border-color:rgba(232,184,77,0.25); transform:translateY(-3px); }
+
+    /* Badges */
+    .badge-open  { background:rgba(52,211,153,0.12); color:#34D399; border:1px solid rgba(52,211,153,0.2); border-radius:9999px; padding:0.125rem 0.625rem; font-size:0.7rem; font-weight:600; white-space:nowrap; }
+    .badge-hot   { background:rgba(239,68,68,0.12); color:#F87171; border:1px solid rgba(239,68,68,0.2); border-radius:9999px; padding:0.125rem 0.625rem; font-size:0.7rem; font-weight:600; white-space:nowrap; }
+    .badge-level { background:rgba(255,255,255,0.07); color:#7B82A0; border-radius:9999px; padding:0.125rem 0.625rem; font-size:0.7rem; white-space:nowrap; }
+    .badge-new   { background:rgba(232,184,77,0.12); color:#E8B84D; border:1px solid rgba(232,184,77,0.2); border-radius:9999px; padding:0.125rem 0.625rem; font-size:0.7rem; font-weight:600; }
+
+    /* Metric number */
+    .mnum { font-size:2.75rem; font-weight:800; color:#EEF0F7; line-height:1; }
+
+    /* Scrollbar hide */
+    .no-scroll { scrollbar-width:none; -ms-overflow-style:none; }
+    .no-scroll::-webkit-scrollbar { display:none; }
+
+    /* Mobile menu */
+    #mmenu { display:none; }
+    #mmenu.open { display:flex; }
+
+    html { scroll-behavior:smooth; }
+  </style>
+</head>
+<body class="min-h-[100dvh]">
+
+  <!-- ===== NAV ===== -->
+  <div class="fixed top-4 left-0 right-0 z-40 flex justify-center px-4">
+    <nav class="nav-glass rounded-full px-5 py-3 flex items-center gap-5 w-full max-w-2xl">
+      <a href="#" class="font-bold text-base text-ghost-100 tracking-tight shrink-0">써클</a>
+      <div class="hidden md:flex items-center gap-5 text-sm text-ink-300 flex-1">
+        <a href="#features" class="spring hover:text-ghost-100">기능</a>
+        <a href="#groups"   class="spring hover:text-ghost-100">스터디 탐색</a>
+        <a href="#reviews"  class="spring hover:text-ghost-100">후기</a>
+      </div>
+      <div class="flex items-center gap-3 shrink-0 ml-auto">
+        <a href="#" class="hidden md:inline text-sm text-ink-300 spring hover:text-ghost-100">로그인</a>
+        <a href="#join" class="btn-gold !py-2 !px-5 !text-sm !font-semibold">
+          무료 시작
+          <span class="btn-icon !w-5 !h-5"><iconify-icon icon="solar:arrow-right-linear" class="text-xs"></iconify-icon></span>
+        </a>
+        <button class="md:hidden text-ink-300 spring hover:text-ghost-100" onclick="document.getElementById('mmenu').classList.toggle('open')">
+          <iconify-icon icon="solar:hamburger-menu-linear" class="text-xl"></iconify-icon>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Mobile menu -->
+  <div id="mmenu" class="fixed inset-0 z-50 flex-col items-center justify-center" style="background:rgba(13,15,20,0.97);backdrop-filter:blur(24px)">
+    <button onclick="document.getElementById('mmenu').classList.remove('open')" class="absolute top-6 right-6 text-ink-300 spring hover:text-ghost-100">
+      <iconify-icon icon="solar:close-circle-linear" class="text-2xl"></iconify-icon>
+    </button>
+    <nav class="flex flex-col items-center gap-8 text-2xl font-bold">
+      <a href="#features" onclick="document.getElementById('mmenu').classList.remove('open')" class="text-ghost-100 spring hover:text-gold-400">기능</a>
+      <a href="#groups"   onclick="document.getElementById('mmenu').classList.remove('open')" class="text-ghost-100 spring hover:text-gold-400">스터디 탐색</a>
+      <a href="#reviews"  onclick="document.getElementById('mmenu').classList.remove('open')" class="text-ghost-100 spring hover:text-gold-400">후기</a>
+      <a href="#join"     onclick="document.getElementById('mmenu').classList.remove('open')" class="btn-gold mt-4">무료로 시작하기</a>
+    </nav>
+  </div>
+
+  <!-- ===== HERO ===== -->
+  <section class="mesh pt-36 pb-24 px-4 max-w-7xl mx-auto relative z-10">
+    <div class="flex flex-col lg:flex-row lg:items-center gap-12 lg:gap-16">
+
+      <!-- Left text -->
+      <div class="flex-1 lg:max-w-[55%]">
+        <div class="tag mb-8">
+          <iconify-icon icon="solar:users-group-rounded-linear"></iconify-icon>
+          AI 스터디 매칭 플랫폼
+        </div>
+        <h1 class="text-5xl md:text-6xl lg:text-7xl font-bold keep leading-snug text-ghost-100 mb-6">
+          AI를 혼자<br>공부하는 시대는<br><span style="color:#E8B84D">끝났습니다.</span>
+        </h1>
+        <p class="text-base md:text-lg text-ink-300 leading-relaxed keep mb-10 max-w-[52ch]">
+          같은 목표를 가진 학습자들과 팀을 이뤄, 8주 만에 실무 수준의 AI 역량을 완성하세요. 지금 2,847개 스터디가 모집 중입니다.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <a href="#groups" class="btn-gold">
+            스터디 둘러보기
+            <span class="btn-icon"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon></span>
+          </a>
+          <a href="#join" class="btn-ghost">
+            <iconify-icon icon="solar:add-circle-linear"></iconify-icon>
+            그룹 개설하기
+          </a>
+        </div>
+        <div class="mt-10 flex items-center gap-4">
+          <div class="flex -space-x-2">
+            <img src="https://i.pravatar.cc/150?u=h1" alt="멤버" class="w-8 h-8 rounded-full" style="outline:2px solid #0D0F14" loading="lazy" decoding="async">
+            <img src="https://i.pravatar.cc/150?u=h2" alt="멤버" class="w-8 h-8 rounded-full" style="outline:2px solid #0D0F14" loading="lazy" decoding="async">
+            <img src="https://i.pravatar.cc/150?u=h3" alt="멤버" class="w-8 h-8 rounded-full" style="outline:2px solid #0D0F14" loading="lazy" decoding="async">
+            <img src="https://i.pravatar.cc/150?u=h4" alt="멤버" class="w-8 h-8 rounded-full" style="outline:2px solid #0D0F14" loading="lazy" decoding="async">
+          </div>
+          <p class="text-sm text-ink-300 keep"><strong class="text-ghost-100">18,423명</strong>이 이번 달 함께 공부 중</p>
+        </div>
+      </div>
+
+      <!-- Right: Floating preview cards -->
+      <div class="flex-1 hidden lg:block relative" style="height:480px">
+        <!-- Card 1 -->
+        <div class="scard float-a absolute" style="top:0;left:10px">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-open">모집 중 · 6명</span>
+            <span class="badge-level">중급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 text-sm keep mb-1">LLM 파인튜닝 실전 스터디</h3>
+          <p class="text-xs text-ink-300 keep mb-3">LoRA·QLoRA 실습 → HuggingFace 배포</p>
+          <div class="space-y-1 text-xs text-ink-300">
+            <div class="flex items-center gap-1.5"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 토요일 14:00</div>
+            <div class="flex items-center gap-1.5"><iconify-icon icon="solar:clock-circle-linear" style="color:#E8B84D"></iconify-icon> 8주 프로그램</div>
+          </div>
+          <div class="mt-3 pt-3 flex items-center gap-2" style="border-top:1px solid rgba(255,255,255,0.06)">
+            <div class="flex -space-x-1">
+              <img src="https://i.pravatar.cc/150?u=a1" class="w-5 h-5 rounded-full" style="outline:1px solid #141720" loading="lazy" decoding="async" alt="">
+              <img src="https://i.pravatar.cc/150?u=a2" class="w-5 h-5 rounded-full" style="outline:1px solid #141720" loading="lazy" decoding="async" alt="">
+              <img src="https://i.pravatar.cc/150?u=a3" class="w-5 h-5 rounded-full" style="outline:1px solid #141720" loading="lazy" decoding="async" alt="">
+            </div>
+            <span class="text-xs text-ink-300">팀원 3명 참여 중</span>
+          </div>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="scard float-b absolute" style="top:175px;right:0">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-hot">마감임박 · 2자리</span>
+            <span class="badge-level">입문</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 text-sm keep mb-1">프롬프트 엔지니어링 A–Z</h3>
+          <p class="text-xs text-ink-300 keep mb-3">ChatGPT, Claude API 실전 마스터클래스</p>
+          <div class="mb-3">
+            <div style="height:4px;border-radius:9999px;background:rgba(255,255,255,0.08)">
+              <div style="width:75%;height:100%;background:#E8B84D;border-radius:9999px"></div>
+            </div>
+            <p class="text-xs text-ink-300 mt-1">모집 75% 완료</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-ink-300">
+            <iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 일요일 10:00
+          </div>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="scard float-c absolute" style="bottom:0;left:30px">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-open">모집 중 · 4명</span>
+            <span class="badge-level">중-고급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 text-sm keep mb-1">RAG 시스템 구축 마스터클래스</h3>
+          <p class="text-xs text-ink-300 keep">LangChain + Vector DB + 프로덕션 배포</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== METRICS ===== -->
+  <section style="border-top:1px solid rgba(255,255,255,0.06);border-bottom:1px solid rgba(255,255,255,0.06);background:#141720" class="py-12 px-4">
+    <div class="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
+      <div class="text-center reveal">
+        <p class="mnum" data-count="2847">0</p>
+        <p class="text-xs text-ink-300 mt-1.5 uppercase tracking-wider">활성 스터디</p>
+      </div>
+      <div class="text-center reveal" style="animation-delay:80ms">
+        <p class="mnum" data-count="18423">0</p>
+        <p class="text-xs text-ink-300 mt-1.5 uppercase tracking-wider">현재 멤버</p>
+      </div>
+      <div class="text-center reveal" style="animation-delay:160ms">
+        <p class="mnum">4.91</p>
+        <p class="text-xs text-ink-300 mt-1.5 uppercase tracking-wider">평균 만족도</p>
+      </div>
+      <div class="text-center reveal" style="animation-delay:240ms">
+        <p class="mnum">91.3%</p>
+        <p class="text-xs text-ink-300 mt-1.5 uppercase tracking-wider">완주율</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FEATURES (Asymmetric Bento) ===== -->
+  <section id="features" class="py-32 px-4 max-w-7xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <div class="tag mb-6">Features</div>
+      <h2 class="text-4xl md:text-5xl font-bold keep text-ghost-100 leading-snug">학습 효율을 극대화하는<br>모든 도구</h2>
+      <p class="mt-4 text-ink-300 keep max-w-md mx-auto">혼자 공부할 때 겪는 모든 문제를 써클이 해결합니다.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto;gap:1rem">
+
+      <!-- A: AI 매칭 — 2 col wide -->
+      <div class="bcard p-7 reveal" style="grid-column:span 2">
+        <div class="flex items-start gap-5 mb-6">
+          <div style="width:2.5rem;height:2.5rem;border-radius:0.875rem;background:rgba(232,184,77,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            <iconify-icon icon="solar:magic-stick-3-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+          </div>
+          <div>
+            <div class="tag mb-2">AI Matching</div>
+            <h3 class="text-xl font-bold text-ghost-100 keep">학습 수준에 맞는 그룹 자동 추천</h3>
+          </div>
+        </div>
+        <p class="text-sm text-ink-300 leading-relaxed keep mb-5">학습 이력, 목표, 가용 시간을 분석해 지금 당신에게 가장 잘 맞는 스터디 그룹을 추천합니다. 잘못된 그룹에서 시간을 낭비하지 마세요.</p>
+        <div style="border-radius:0.875rem;background:#1C2030;padding:1rem;border:1px solid rgba(255,255,255,0.06)">
+          <div class="flex items-center gap-2 mb-3">
+            <div style="width:0.5rem;height:0.5rem;border-radius:9999px;background:#34D399;animation:pulse-dot 2s ease-in-out infinite"></div>
+            <span class="text-xs text-ink-300">AI 프로필 분석 완료</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <span style="background:rgba(232,184,77,0.1);border:1px solid rgba(232,184,77,0.2);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.7rem;color:#E8B84D">Python 중급</span>
+            <span style="background:rgba(232,184,77,0.1);border:1px solid rgba(232,184,77,0.2);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.7rem;color:#E8B84D">LLM 입문</span>
+            <span style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.7rem;color:#7B82A0">주 2회 가능</span>
+            <span style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.7rem;color:#7B82A0">저녁 선호</span>
+          </div>
+          <div class="mt-3 pt-3 flex items-center justify-between" style="border-top:1px solid rgba(255,255,255,0.06)">
+            <span class="text-xs text-ink-300">추천 스터디 3개 발견</span>
+            <span style="color:#E8B84D;font-size:0.75rem;font-weight:600">매칭률 97%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- B: 협업 도구 — 1 col, 2 rows tall -->
+      <div class="bcard p-7 reveal" style="grid-column:span 1;grid-row:span 2;animation-delay:80ms">
+        <div style="width:2.5rem;height:2.5rem;border-radius:0.875rem;background:rgba(232,184,77,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:1.25rem">
+          <iconify-icon icon="solar:code-square-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+        </div>
+        <div class="tag mb-3">Collaboration</div>
+        <h3 class="text-xl font-bold text-ghost-100 keep mb-3">실시간 협업 도구</h3>
+        <p class="text-sm text-ink-300 leading-relaxed keep mb-6">코드 공유, 공동 노트, 화상 회의를 하나의 공간에서. 매주 코드 리뷰로 실력이 빠르게 성장합니다.</p>
+        <div style="border-radius:0.875rem;background:#1C2030;padding:1rem;border:1px solid rgba(255,255,255,0.06)" class="space-y-2.5">
+          <div class="flex items-start gap-2">
+            <img src="https://i.pravatar.cc/150?u=c1" class="w-6 h-6 rounded-full shrink-0" loading="lazy" decoding="async" alt="멤버">
+            <div style="background:rgba(255,255,255,0.05);border-radius:0 0.75rem 0.75rem 0.75rem;padding:0.5rem 0.75rem">
+              <p class="text-xs text-ghost-100">LoRA rank 어떻게 설정했어요?</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 flex-row-reverse">
+            <img src="https://i.pravatar.cc/150?u=c2" class="w-6 h-6 rounded-full shrink-0" loading="lazy" decoding="async" alt="멤버">
+            <div style="background:rgba(232,184,77,0.15);border-radius:0.75rem 0 0.75rem 0.75rem;padding:0.5rem 0.75rem">
+              <p class="text-xs text-ghost-100">rank=8, alpha=16으로 했어요!</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2">
+            <img src="https://i.pravatar.cc/150?u=c3" class="w-6 h-6 rounded-full shrink-0" loading="lazy" decoding="async" alt="멤버">
+            <div style="background:rgba(255,255,255,0.05);border-radius:0 0.75rem 0.75rem 0.75rem;padding:0.5rem 0.75rem">
+              <p class="text-xs text-ghost-100">코드 공유해 주실 수 있나요?</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 flex-row-reverse">
+            <img src="https://i.pravatar.cc/150?u=c4" class="w-6 h-6 rounded-full shrink-0" loading="lazy" decoding="async" alt="멤버">
+            <div style="background:rgba(232,184,77,0.15);border-radius:0.75rem 0 0.75rem 0.75rem;padding:0.5rem 0.75rem">
+              <p class="text-xs text-ghost-100">바로 공유드릴게요 :)</p>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center gap-2 text-xs text-ink-300">
+          <iconify-icon icon="solar:check-read-linear" style="color:#34D399"></iconify-icon>
+          코드 리뷰 완료 · 어제
+        </div>
+      </div>
+
+      <!-- C: 커리큘럼 -->
+      <div class="bcard p-7 reveal" style="animation-delay:120ms">
+        <div style="width:2.5rem;height:2.5rem;border-radius:0.875rem;background:rgba(232,184,77,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:1rem">
+          <iconify-icon icon="solar:notebook-bookmark-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+        </div>
+        <div class="tag mb-2">Curriculum</div>
+        <h3 class="text-lg font-bold text-ghost-100 keep mb-2">전문가 설계 커리큘럼</h3>
+        <p class="text-sm text-ink-300 leading-relaxed keep">현직 ML 엔지니어가 설계한 8주 체계. 이론 → 실습 → 프로젝트 순서로 완성합니다.</p>
+      </div>
+
+      <!-- D: 진도 추적 -->
+      <div class="bcard p-7 reveal" style="animation-delay:160ms">
+        <div style="width:2.5rem;height:2.5rem;border-radius:0.875rem;background:rgba(232,184,77,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:1rem">
+          <iconify-icon icon="solar:chart-2-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+        </div>
+        <div class="tag mb-2">Progress</div>
+        <h3 class="text-lg font-bold text-ghost-100 keep mb-2">주간 진도 대시보드</h3>
+        <p class="text-sm text-ink-300 leading-relaxed keep mb-4">팀원들과 진도를 맞추고, 목표 달성률을 매주 시각화합니다.</p>
+        <div class="space-y-2">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-ink-300">1주차 기초</span><span class="text-ghost-100 font-semibold">100%</span></div>
+            <div style="height:4px;border-radius:9999px;background:rgba(255,255,255,0.07)"><div style="width:100%;height:100%;background:#E8B84D;border-radius:9999px"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-ink-300">2주차 파인튜닝</span><span class="text-ghost-100 font-semibold">68%</span></div>
+            <div style="height:4px;border-radius:9999px;background:rgba(255,255,255,0.07)"><div style="width:68%;height:100%;background:#E8B84D;border-radius:9999px"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-ink-300">3주차 배포</span><span class="text-ink-300">0%</span></div>
+            <div style="height:4px;border-radius:9999px;background:rgba(255,255,255,0.07)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- E: 수료증 — 2 col wide, bottom -->
+      <div class="bcard p-7 reveal" style="grid-column:span 2;animation-delay:200ms">
+        <div class="flex items-center gap-8">
+          <div class="flex-1">
+            <div style="width:2.5rem;height:2.5rem;border-radius:0.875rem;background:rgba(232,184,77,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:1rem">
+              <iconify-icon icon="solar:diploma-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+            </div>
+            <div class="tag mb-2">Certificate</div>
+            <h3 class="text-xl font-bold text-ghost-100 keep mb-2">수료증 발급 & LinkedIn 공유</h3>
+            <p class="text-sm text-ink-300 leading-relaxed keep max-w-xs">8주 완주 시 디지털 수료증을 발급합니다. LinkedIn 프로필에 바로 추가해 커리어를 강화하세요.</p>
+          </div>
+          <div class="hidden md:flex flex-col items-center shrink-0" style="border-radius:1rem;border:1px solid rgba(232,184,77,0.25);padding:1.5rem 2rem;background:rgba(232,184,77,0.04);text-align:center;min-width:180px">
+            <iconify-icon icon="solar:verified-check-bold" style="color:#E8B84D;font-size:2.5rem"></iconify-icon>
+            <p class="text-xs font-semibold text-gold-400 mt-2 uppercase tracking-wider">Certificate</p>
+            <p class="text-xs text-ink-300 mt-0.5">LLM 파인튜닝 스터디</p>
+            <p class="text-xs text-ghost-100 font-bold mt-1">하윤서</p>
+            <p class="text-xs text-ink-300 mt-0.5">2026. 04. 15</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===== HOW IT WORKS (Zig-Zag) ===== -->
+  <section class="py-32 px-4 max-w-5xl mx-auto">
+    <div class="text-center mb-20 reveal">
+      <div class="tag mb-6">How it works</div>
+      <h2 class="text-4xl md:text-5xl font-bold keep text-ghost-100 leading-snug">3단계로 시작하는<br>AI 스터디</h2>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="flex flex-col md:flex-row items-center gap-10 md:gap-16 pb-16 reveal" style="border-bottom:1px solid rgba(255,255,255,0.06)">
+      <div class="flex-1">
+        <div style="width:2.5rem;height:2.5rem;border-radius:9999px;border:1px solid rgba(232,184,77,0.35);background:rgba(232,184,77,0.1);display:flex;align-items:center;justify-content:center;margin-bottom:1.5rem">
+          <span style="color:#E8B84D;font-weight:700;font-size:0.875rem">01</span>
+        </div>
+        <h3 class="text-2xl md:text-3xl font-bold text-ghost-100 keep mb-4">프로필 작성</h3>
+        <p class="text-ink-300 leading-relaxed keep">현재 학습 수준, 관심 분야, 가용 시간을 입력하세요. AI가 3분 안에 당신의 학습 프로필을 완성합니다.</p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="bcard p-6 max-w-sm mx-auto">
+          <p class="text-xs text-ink-300 mb-4">내 학습 프로필</p>
+          <div class="space-y-3">
+            <div>
+              <p class="text-xs text-ink-300 mb-1.5">현재 수준</p>
+              <div class="flex gap-2 flex-wrap">
+                <span style="background:rgba(232,184,77,0.12);border:1px solid rgba(232,184,77,0.25);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.75rem;color:#E8B84D">Python 중급</span>
+                <span style="background:rgba(232,184,77,0.12);border:1px solid rgba(232,184,77,0.25);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.75rem;color:#E8B84D">ML 입문</span>
+              </div>
+            </div>
+            <div>
+              <p class="text-xs text-ink-300 mb-1.5">목표</p>
+              <span style="background:rgba(255,255,255,0.06);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.75rem;color:#A0A8C0">LLM 파인튜닝 실습</span>
+            </div>
+            <div>
+              <p class="text-xs text-ink-300 mb-1.5">가용 시간</p>
+              <span style="background:rgba(255,255,255,0.06);border-radius:9999px;padding:0.25rem 0.75rem;font-size:0.75rem;color:#A0A8C0">주 2회 · 평일 저녁</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="flex flex-col md:flex-row-reverse items-center gap-10 md:gap-16 py-16 reveal" style="animation-delay:80ms;border-bottom:1px solid rgba(255,255,255,0.06)">
+      <div class="flex-1">
+        <div style="width:2.5rem;height:2.5rem;border-radius:9999px;border:1px solid rgba(232,184,77,0.35);background:rgba(232,184,77,0.1);display:flex;align-items:center;justify-content:center;margin-bottom:1.5rem">
+          <span style="color:#E8B84D;font-weight:700;font-size:0.875rem">02</span>
+        </div>
+        <h3 class="text-2xl md:text-3xl font-bold text-ghost-100 keep mb-4">AI 매칭 & 신청</h3>
+        <p class="text-ink-300 leading-relaxed keep">프로필 기반 추천 스터디 목록에서 마음에 드는 그룹에 신청하세요. 리더 수락 후 바로 합류할 수 있습니다.</p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="bcard p-5 max-w-sm mx-auto">
+          <div class="flex items-center gap-2 mb-4">
+            <div style="width:0.5rem;height:0.5rem;border-radius:9999px;background:#E8B84D;animation:pulse-dot 2s ease-in-out infinite"></div>
+            <p class="text-xs text-ink-300">AI 추천 스터디 3개 발견</p>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between p-3 rounded-xl" style="background:rgba(232,184,77,0.07);border:1px solid rgba(232,184,77,0.2)">
+              <div>
+                <p class="text-xs font-semibold text-ghost-100 keep">LLM 파인튜닝 실전</p>
+                <p class="text-xs text-ink-300">매칭률 97%</p>
+              </div>
+              <iconify-icon icon="solar:arrow-right-linear" style="color:#E8B84D"></iconify-icon>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07)">
+              <div>
+                <p class="text-xs font-semibold text-ghost-100 keep">RAG 시스템 구축</p>
+                <p class="text-xs text-ink-300">매칭률 89%</p>
+              </div>
+              <iconify-icon icon="solar:arrow-right-linear" style="color:#4A5075"></iconify-icon>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07)">
+              <div>
+                <p class="text-xs font-semibold text-ghost-100 keep">ML 포트폴리오 스터디</p>
+                <p class="text-xs text-ink-300">매칭률 82%</p>
+              </div>
+              <iconify-icon icon="solar:arrow-right-linear" style="color:#4A5075"></iconify-icon>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="flex flex-col md:flex-row items-center gap-10 md:gap-16 pt-16 reveal" style="animation-delay:160ms">
+      <div class="flex-1">
+        <div style="width:2.5rem;height:2.5rem;border-radius:9999px;border:1px solid rgba(232,184,77,0.35);background:rgba(232,184,77,0.1);display:flex;align-items:center;justify-content:center;margin-bottom:1.5rem">
+          <span style="color:#E8B84D;font-weight:700;font-size:0.875rem">03</span>
+        </div>
+        <h3 class="text-2xl md:text-3xl font-bold text-ghost-100 keep mb-4">함께 8주를 완주하세요</h3>
+        <p class="text-ink-300 leading-relaxed keep">매주 미션 수행, 코드 리뷰, 프로젝트 협업으로 실무 역량을 쌓으세요. 완주 시 수료증이 발급됩니다.</p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="bcard p-5 max-w-sm mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <p class="text-xs font-semibold text-ghost-100">8주 완주 현황</p>
+            <span class="badge-open">수료 완료</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 mb-4">
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W1</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W2</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W3</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W4</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W5</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W6</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W7</span></div>
+            <div style="border-radius:0.5rem;background:#E8B84D;padding:0.375rem;text-align:center"><span style="font-size:0.6rem;color:#0D0F14;font-weight:700">W8</span></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <iconify-icon icon="solar:diploma-linear" style="color:#E8B84D;font-size:1.25rem"></iconify-icon>
+            <p class="text-xs text-ink-300">수료증이 이메일로 발송되었습니다</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== STUDY GROUPS SHOWCASE ===== -->
+  <section id="groups" class="py-24 overflow-hidden" style="border-top:1px solid rgba(255,255,255,0.06)">
+    <div class="px-4 max-w-7xl mx-auto mb-10">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 reveal">
+        <div>
+          <div class="tag mb-4">Live Groups</div>
+          <h2 class="text-3xl md:text-4xl font-bold keep text-ghost-100 leading-snug">지금 모집 중인 스터디</h2>
+          <p class="text-ink-300 mt-2 text-sm">매주 새로운 그룹이 열립니다</p>
+        </div>
+        <a href="#join" class="btn-ghost self-start">
+          모든 스터디 보기
+          <iconify-icon icon="solar:arrow-right-linear"></iconify-icon>
+        </a>
+      </div>
+    </div>
+    <div class="px-4 md:px-8">
+      <div class="flex gap-4 overflow-x-auto pb-4 no-scroll">
+
+        <div class="scard">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-open">6명 모집 중</span><span class="badge-level">중급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 keep mb-1">LLM 파인튜닝 실전 스터디</h3>
+          <p class="text-xs text-ink-300 keep mb-4">LoRA·QLoRA 실습부터 HuggingFace 배포까지 8주 완성</p>
+          <div class="space-y-1.5 mb-4">
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 토요일 14:00</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:users-group-rounded-linear" style="color:#E8B84D"></iconify-icon> 최대 8명 · 현재 3명</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:clock-circle-linear" style="color:#E8B84D"></iconify-icon> 8주 프로그램</div>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:0.875rem">
+            <div class="flex items-center gap-2 mb-3">
+              <img src="https://i.pravatar.cc/150?u=lead1" class="w-6 h-6 rounded-full" loading="lazy" decoding="async" alt="박도현">
+              <span class="text-xs text-ink-300">리더 <strong class="text-ghost-100">박도현</strong></span>
+            </div>
+            <button class="btn-gold w-full justify-center !py-2.5 !text-sm">신청하기</button>
+          </div>
+        </div>
+
+        <div class="scard">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-hot">마감임박 · 2자리</span><span class="badge-level">입문</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 keep mb-1">프롬프트 엔지니어링 A–Z</h3>
+          <p class="text-xs text-ink-300 keep mb-4">ChatGPT, Claude, Gemini API 실전 마스터클래스</p>
+          <div class="space-y-1.5 mb-4">
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 일요일 10:00</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:users-group-rounded-linear" style="color:#E8B84D"></iconify-icon> 최대 8명 · 현재 6명</div>
+          </div>
+          <div style="margin-bottom:0.875rem">
+            <div style="height:4px;border-radius:9999px;background:rgba(255,255,255,0.08)"><div style="width:75%;height:100%;background:#E8B84D;border-radius:9999px"></div></div>
+            <p class="text-xs text-ink-300 mt-1">모집 75% 완료</p>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:0.875rem">
+            <div class="flex items-center gap-2 mb-3">
+              <img src="https://i.pravatar.cc/150?u=lead2" class="w-6 h-6 rounded-full" loading="lazy" decoding="async" alt="이서진">
+              <span class="text-xs text-ink-300">리더 <strong class="text-ghost-100">이서진</strong></span>
+            </div>
+            <button class="btn-gold w-full justify-center !py-2.5 !text-sm">신청하기</button>
+          </div>
+        </div>
+
+        <div class="scard">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-open">4명 모집 중</span><span class="badge-level">중-고급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 keep mb-1">RAG 시스템 구축 마스터클래스</h3>
+          <p class="text-xs text-ink-300 keep mb-4">LangChain + Vector DB + 프로덕션 배포 실습</p>
+          <div class="space-y-1.5 mb-4">
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 화·목 20:00</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:users-group-rounded-linear" style="color:#E8B84D"></iconify-icon> 최대 8명 · 현재 4명</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:clock-circle-linear" style="color:#E8B84D"></iconify-icon> 10주 프로그램</div>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:0.875rem">
+            <div class="flex items-center gap-2 mb-3">
+              <img src="https://i.pravatar.cc/150?u=lead3" class="w-6 h-6 rounded-full" loading="lazy" decoding="async" alt="최시우">
+              <span class="text-xs text-ink-300">리더 <strong class="text-ghost-100">최시우</strong></span>
+            </div>
+            <button class="btn-gold w-full justify-center !py-2.5 !text-sm">신청하기</button>
+          </div>
+        </div>
+
+        <div class="scard">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-open">5명 모집 중</span><span class="badge-level">초-중급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 keep mb-1">ML 엔지니어링 포트폴리오</h3>
+          <p class="text-xs text-ink-300 keep mb-4">Kaggle 도전부터 GitHub 포트폴리오 완성까지</p>
+          <div class="space-y-1.5 mb-4">
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 토·일 10:00</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:users-group-rounded-linear" style="color:#E8B84D"></iconify-icon> 최대 8명 · 현재 3명</div>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:0.875rem">
+            <div class="flex items-center gap-2 mb-3">
+              <img src="https://i.pravatar.cc/150?u=lead4" class="w-6 h-6 rounded-full" loading="lazy" decoding="async" alt="한지원">
+              <span class="text-xs text-ink-300">리더 <strong class="text-ghost-100">한지원</strong></span>
+            </div>
+            <button class="btn-gold w-full justify-center !py-2.5 !text-sm">신청하기</button>
+          </div>
+        </div>
+
+        <div class="scard">
+          <div class="flex items-center justify-between mb-3">
+            <span class="badge-new">신규 개설</span><span class="badge-level">중급</span>
+          </div>
+          <h3 class="font-bold text-ghost-100 keep mb-1">Diffusion 모델 이론 & 실습</h3>
+          <p class="text-xs text-ink-300 keep mb-4">Stable Diffusion, SDXL 구조 분석 및 커스텀 훈련</p>
+          <div class="space-y-1.5 mb-4">
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:calendar-linear" style="color:#E8B84D"></iconify-icon> 매주 수요일 20:00</div>
+            <div class="flex items-center gap-1.5 text-xs text-ink-300"><iconify-icon icon="solar:users-group-rounded-linear" style="color:#E8B84D"></iconify-icon> 최대 6명 · 현재 1명</div>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:0.875rem">
+            <div class="flex items-center gap-2 mb-3">
+              <img src="https://i.pravatar.cc/150?u=lead5" class="w-6 h-6 rounded-full" loading="lazy" decoding="async" alt="김하늘">
+              <span class="text-xs text-ink-300">리더 <strong class="text-ghost-100">김하늘</strong></span>
+            </div>
+            <button class="btn-gold w-full justify-center !py-2.5 !text-sm">신청하기</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TESTIMONIALS (Masonry) ===== -->
+  <section id="reviews" class="py-32 px-4 max-w-7xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <div class="tag mb-6">Reviews</div>
+      <h2 class="text-4xl md:text-5xl font-bold keep text-ghost-100 leading-snug">실제로 변화한<br>학습자들의 이야기</h2>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Tall left -->
+      <div class="bcard p-7 reveal">
+        <div class="flex gap-0.5 mb-5">
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+        </div>
+        <p class="text-ghost-100 leading-relaxed keep mb-6">"LLM 파인튜닝 스터디에서 3개월 만에 Hugging Face 모델을 직접 배포했습니다. 혼자였다면 1년이 걸렸을 거예요. 매주 코드 리뷰가 정말 큰 도움이 됐습니다."</p>
+        <div class="flex items-center gap-3 pt-5" style="border-top:1px solid rgba(255,255,255,0.06)">
+          <img src="https://i.pravatar.cc/150?u=rev_hayounse" class="w-10 h-10 rounded-full" loading="lazy" decoding="async" alt="하윤서">
+          <div>
+            <p class="font-semibold text-ghost-100 text-sm">하윤서</p>
+            <p class="text-xs text-ink-300">프론트엔드 개발자 · 스텔라랩스</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle: 2 stacked -->
+      <div class="flex flex-col gap-4">
+        <div class="bcard p-7 reveal" style="animation-delay:80ms">
+          <div class="flex gap-0.5 mb-4">
+            <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+            <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+            <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+            <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+            <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          </div>
+          <p class="text-ghost-100 text-sm leading-relaxed keep mb-5">"같은 목표를 가진 사람들과 매주 코드 리뷰를 하니 성장 속도가 완전히 달랐습니다. AI 매칭이 정말 잘 맞더라고요."</p>
+          <div class="flex items-center gap-3 pt-4" style="border-top:1px solid rgba(255,255,255,0.06)">
+            <img src="https://i.pravatar.cc/150?u=rev_parkdohyun" class="w-9 h-9 rounded-full" loading="lazy" decoding="async" alt="박도현">
+            <div>
+              <p class="font-semibold text-ghost-100 text-sm">박도현</p>
+              <p class="text-xs text-ink-300">ML 엔지니어 · 베리파이</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bcard p-7 reveal" style="animation-delay:120ms">
+          <div style="background:rgba(232,184,77,0.08);border-radius:0.75rem;padding:0.875rem;margin-bottom:1.25rem">
+            <p class="text-xs text-gold-400 font-semibold uppercase tracking-wide mb-1">수료증 발급 완료</p>
+            <p class="text-xs text-ink-300">RAG 시스템 구축 마스터클래스 · 8주 완주</p>
+          </div>
+          <p class="text-ghost-100 text-sm leading-relaxed keep mb-4">"수료 후 LinkedIn에 올렸더니 채용 메시지가 3개나 왔어요. 써클 덕분에 이직에 성공했습니다."</p>
+          <div class="flex items-center gap-3 pt-4" style="border-top:1px solid rgba(255,255,255,0.06)">
+            <img src="https://i.pravatar.cc/150?u=rev_oeyerin" class="w-9 h-9 rounded-full" loading="lazy" decoding="async" alt="오예린">
+            <div>
+              <p class="font-semibold text-ghost-100 text-sm">오예린</p>
+              <p class="text-xs text-ink-300">ML 리서처 · 넥스트비전</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tall right -->
+      <div class="bcard p-7 reveal" style="animation-delay:160ms">
+        <div class="flex gap-0.5 mb-5">
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+          <iconify-icon icon="solar:star-bold" style="color:#E8B84D"></iconify-icon>
+        </div>
+        <p class="text-ghost-100 leading-relaxed keep mb-6">"팀원 5명이 모두 써클에서 만나 지금 함께 AI 스타트업을 운영하고 있습니다. 스터디가 공동창업팀 연결로 이어질 줄은 몰랐어요. MVP도 스터디에서 처음 만들었습니다."</p>
+        <div class="flex items-center gap-3 pt-5" style="border-top:1px solid rgba(255,255,255,0.06)">
+          <img src="https://i.pravatar.cc/150?u=rev_leeseojin" class="w-10 h-10 rounded-full" loading="lazy" decoding="async" alt="이서진">
+          <div>
+            <p class="font-semibold text-ghost-100 text-sm">이서진</p>
+            <p class="text-xs text-ink-300">공동창업자 & CTO · 플로우캔버스</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== CTA ===== -->
+  <section id="join" class="py-32 px-4" style="background:#141720;border-top:1px solid rgba(255,255,255,0.06)">
+    <div class="max-w-4xl mx-auto text-center reveal">
+      <div class="tag mb-8">지금 시작하세요</div>
+      <h2 class="text-4xl md:text-6xl font-bold keep text-ghost-100 leading-snug mb-6">
+        다음 8주 후,<br>당신은 <span style="color:#E8B84D">무엇을 만들</span> 건가요?
+      </h2>
+      <p class="text-ink-300 leading-relaxed keep max-w-md mx-auto mb-12">지금 가입하면 AI 매칭 프로필을 무료로 완성하고, 맞춤 스터디 추천을 바로 받아볼 수 있습니다. 가입은 3분이면 충분합니다.</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="#" class="btn-gold !text-base !px-10 !py-5">
+          무료로 시작하기
+          <span class="btn-icon !w-8 !h-8"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon></span>
+        </a>
+        <a href="#groups" class="btn-ghost !text-base">
+          <iconify-icon icon="solar:eye-linear"></iconify-icon>
+          스터디 먼저 보기
+        </a>
+      </div>
+      <p class="text-xs text-ink-300 mt-6">신용카드 불필요 · 언제든 탈퇴 가능 · 14일 무료 체험</p>
+    </div>
+  </section>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="px-4 py-12" style="border-top:1px solid rgba(255,255,255,0.06);background:#0D0F14">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between gap-8">
+      <div>
+        <p class="font-bold text-xl text-ghost-100 mb-2">써클</p>
+        <p class="text-sm text-ink-300 keep max-w-xs">AI 학습자를 위한 스터디 매칭 플랫폼.<br>함께 배우고, 함께 성장합니다.</p>
+      </div>
+      <div class="flex gap-14 text-sm">
+        <div>
+          <p class="font-semibold text-ghost-100 mb-3">플랫폼</p>
+          <ul class="space-y-2 text-ink-300">
+            <li><a href="#groups"   class="spring hover:text-ghost-100">스터디 탐색</a></li>
+            <li><a href="#join"     class="spring hover:text-ghost-100">그룹 개설</a></li>
+            <li><a href="#features" class="spring hover:text-ghost-100">기능 소개</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="font-semibold text-ghost-100 mb-3">정보</p>
+          <ul class="space-y-2 text-ink-300">
+            <li><a href="#" class="spring hover:text-ghost-100">이용약관</a></li>
+            <li><a href="#" class="spring hover:text-ghost-100">개인정보처리방침</a></li>
+            <li><a href="#" class="spring hover:text-ghost-100">고객센터</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto mt-10 pt-6 flex justify-between items-center" style="border-top:1px solid rgba(255,255,255,0.06)">
+      <p class="text-xs text-ink-300">© 2026 써클. All rights reserved.</p>
+      <div class="flex items-center gap-4">
+        <a href="#" class="text-ink-300 spring hover:text-ghost-100"><iconify-icon icon="solar:twitter-linear" class="text-lg"></iconify-icon></a>
+        <a href="#" class="text-ink-300 spring hover:text-ghost-100"><iconify-icon icon="solar:instagram-linear" class="text-lg"></iconify-icon></a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Scroll reveal
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          const d = parseFloat((e.target.style.animationDelay || '0').replace('ms','')) || 0;
+          e.target.style.animationDelay = d + 'ms';
+          e.target.classList.add('visible');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    // Animated counters
+    function runCounters() {
+      document.querySelectorAll('[data-count]').forEach(el => {
+        const target = parseInt(el.dataset.count);
+        const start = performance.now();
+        const dur = 1400;
+        const tick = now => {
+          const p = Math.min((now - start) / dur, 1);
+          const e = 1 - Math.pow(1 - p, 3);
+          el.textContent = Math.floor(e * target).toLocaleString();
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+    const firstCounter = document.querySelector('[data-count]');
+    if (firstCounter) {
+      const cio = new IntersectionObserver(entries => {
+        if (entries[0].isIntersecting) { runCounters(); cio.disconnect(); }
+      }, { threshold: 0.5 });
+      cio.observe(firstCounter.closest('section') || firstCounter);
+    }
+  </script>
+</body>
+</html>
